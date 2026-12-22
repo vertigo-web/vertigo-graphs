@@ -17,7 +17,7 @@ edition = "2024"
 exclude = ["/.github", "/gradient_graph.png"]
 
 [dependencies]
-vertigo = "0.14"
+vertigo = "0.15"
 
 #[patch.crates-io]
 #vertigo = { git = "https://github.com/vertigo-web/vertigo", branch = "default-parameters" }

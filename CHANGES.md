@@ -23,3 +23,4 @@
 * `Cursor` - finds the point of a series nearest to the pointer, for a readout of its values, and marks it with
   a line and a dot, in several charts at once if they share its `selected`
 * `ReferenceLine` - a dashed line at a given value, f. ex. a limit, with a label
+* `ChartContainerParams::border`, and no title in a `ChartContainer` whose `label` is empty

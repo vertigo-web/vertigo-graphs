@@ -16,7 +16,7 @@ See [Changelog](https://github.com/vertigo-web/vertigo-graphs/blob/master/CHANGE
 Dependencies:
 
 ```toml
-vertigo = "0.13"
+vertigo = "0.15"
 vertigo-graphs = "0.1"
 ```
 

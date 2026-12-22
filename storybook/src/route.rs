@@ -8,6 +8,7 @@ pub enum Route {
     Rounded,
     Bar,
     FillGradient,
+    TimeSeries,
 }
 
 impl From<String> for Route {
@@ -19,6 +20,7 @@ impl From<String> for Route {
             "/rounded" => Self::Rounded,
             "/bar" => Self::Bar,
             "/fill_gradient" => Self::FillGradient,
+            "/time_series" => Self::TimeSeries,
             _ => Self::Animated,
         }
     }
@@ -33,6 +35,7 @@ impl fmt::Display for Route {
             Self::Rounded => write!(f, "/rounded"),
             Self::Bar => write!(f, "/bar"),
             Self::FillGradient => write!(f, "/fill_gradient"),
+            Self::TimeSeries => write!(f, "/time_series"),
         }
     }
 }

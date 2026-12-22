@@ -68,6 +68,7 @@ pub fn render() -> DomNode {
     };
     let x_axis = XAxisParams {
         stroke: "white".into(),
+        ..Default::default()
     };
     let y_axis = YAxisParams {
         stroke: "white".into(),

@@ -17,3 +17,10 @@ pub struct GraphData {
     pub scale_y: Computed<f64>,
     pub points: Computed<Vec<(f64, f64)>>,
 }
+
+/// Whether a place given by the application is on the plot, from 0 to `scale`.
+pub(crate) fn is_within(position: f64, scale: f64) -> bool {
+    // A hair of room, so that a place at an end is not lost to floating point error
+    let hair = scale * 1e-9;
+    (-hair..=scale + hair).contains(&position)
+}

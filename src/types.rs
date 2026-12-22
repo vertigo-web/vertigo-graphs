@@ -7,7 +7,9 @@ pub const GRID_DIVISIONS: usize = 5;
 ///
 /// - `label` — chart title shown above the SVG.
 /// - `scale_x` / `scale_y` — total width and height of the data coordinate space.
-/// - `points` — data series as `(x, y)` pairs in data coordinates (y=0 at bottom).
+/// - `points` — data series as `(x, y)` pairs in data coordinates (y=0 at bottom). A point whose
+///   `y` is `f64::NAN` is a gap, f. ex. a time nothing was measured at: lines and areas break
+///   there instead of joining the points around it.
 #[derive(Clone)]
 pub struct GraphData {
     pub label: Computed<String>,

@@ -11,3 +11,5 @@
   `Legend` and `Tooltip`
 * `nice_ticks` - round tick values for an axis (steps of 1, 2 or 5 × 10ⁿ), for the `divisions`, `value_scale`
   and `decimals` of `YAxisParams` and the `y_divisions` of `GridParams`
+* Gaps in a series: a point of `GraphData::points` whose `y` is `f64::NAN` breaks lines and areas instead of
+  joining the points around it, and a point between two gaps is drawn as a dot

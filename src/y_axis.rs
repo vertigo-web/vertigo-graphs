@@ -1,10 +1,11 @@
-use crate::types::{GRID_DIVISIONS, GraphData};
+use crate::ticks::Tick;
+use crate::types::{GRID_DIVISIONS, GraphData, is_within};
 use vertigo::{component, dom};
 
 /// Options for [`YAxis`].
 #[derive(Clone)]
 pub struct YAxisParams {
-    /// Line and label color. Default: `"black"`.
+    /// Line color, and the color of the labels unless `label_color` is set. Default: `"black"`.
     pub stroke: String,
     /// When `true`, prints numeric value labels to the left of each tick. Default: `false`.
     ///
@@ -18,14 +19,26 @@ pub struct YAxisParams {
     /// still use `data.scale_y`). Lets callers scale the plot to SVG pixels while
     /// displaying labels in domain units. Default: `0.0`, which uses `data.scale_y`.
     pub value_scale: f64,
-    /// When `true`, omits the axis line and tick marks and only renders the value labels
-    /// (requires `values` to have any effect). Default: `false`.
+    /// When `true`, omits the axis line and tick marks and only renders the labels, those of
+    /// `values` or of `ticks`. Default: `false`.
     pub labels_only: bool,
     /// How many steps the axis is divided into, with a tick and a label at each step's ends.
     /// 0 counts as 1. Default: [`GRID_DIVISIONS`]. [`nice_ticks`](crate::nice_ticks) picks it
     /// with `value_scale` and `decimals` for round labels, and [`GridParams`](crate::GridParams)'s
     /// `y_divisions` keeps the grid lines on the ticks.
     pub divisions: usize,
+    /// Color of the labels. Default: empty, for the color of the line.
+    pub label_color: String,
+    /// Font size of the labels. Default: `11.0`.
+    pub font_size: f64,
+    /// Ticks at places of their own, with labels, f. ex. for numbers written as in the language of
+    /// the application. Those outside of the plot are left out. Default: empty, for `divisions`
+    /// even steps.
+    ///
+    /// They take the place of the even steps and their labels, so `values`, `decimals`,
+    /// `value_scale` and `divisions` are ignored then. If they are evenly spaced,
+    /// [`GridParams`](crate::GridParams)'s `y_divisions` keeps the grid lines on them.
+    pub ticks: Vec<Tick>,
 }
 
 impl Default for YAxisParams {
@@ -37,11 +50,15 @@ impl Default for YAxisParams {
             value_scale: 0.0,
             labels_only: false,
             divisions: GRID_DIVISIONS,
+            label_color: String::new(),
+            font_size: 11.0,
+            ticks: Vec::new(),
         }
     }
 }
 
-/// Renders the vertical Y axis with evenly spaced tick marks and optional value labels.
+/// Renders the vertical Y axis with tick marks, evenly spaced or at the places given in
+/// [`YAxisParams::ticks`], and optional labels.
 ///
 /// See [`YAxisParams`] for the options.
 #[component]
@@ -53,62 +70,83 @@ pub fn YAxis(data: GraphData, params: YAxisParams) {
         value_scale,
         labels_only,
         divisions,
+        label_color,
+        font_size,
+        ticks,
     } = params;
-    let divisions = divisions.max(1);
-    if values {
-        let fill = stroke.clone();
-        let precision = decimals as usize;
-        let labels = data.scale_y.render_value(move |h| {
-            let label_scale = if value_scale > 0.0 { value_scale } else { h };
-            let nodes = (0..=divisions).map(|i| {
-                let ty = h * (i as f64 / divisions as f64) + 4.0;
-                let val = label_scale * ((divisions - i) as f64 / divisions as f64);
-                let text = format!("{:.*}", precision, val);
-                let fc = fill.clone();
-                dom! {
-                    <text x="-8" y={ty} font-size="11" text-anchor="end" fill={fc}>{text}</text>
-                }
-            });
-            dom! { <g>{..nodes}</g> }
-        });
-        if labels_only {
-            dom! { <g>{labels}</g> }
-        } else {
-            let d = data.scale_y.map(move |h| {
-                let mut s = format!("M0,0 L0,{h} ");
-                for i in 0..=divisions {
-                    let y = h * (i as f64 / divisions as f64);
-                    s.push_str(&format!("M0,{y} L6,{y} "));
-                }
-                s
-            });
-            dom! {
-                <g>
-                    <path d={d} fill="none" stroke-width="1" stroke={stroke} />
-                    {labels}
-                </g>
-            }
-        }
-    } else if labels_only {
-        dom! { <g /> }
+    let fill = if label_color.is_empty() {
+        stroke.clone()
     } else {
-        let d = data.scale_y.map(move |h| {
+        label_color
+    };
+    let has_labels = if ticks.is_empty() {
+        values
+    } else {
+        ticks.iter().any(|tick| !tick.label.is_empty())
+    };
+
+    // How far from the top each tick is, with its label
+    let divisions = divisions.max(1);
+    let precision = decimals as usize;
+    let marks = move |h: f64| -> Vec<(f64, String)> {
+        if ticks.is_empty() {
+            let label_scale = if value_scale > 0.0 { value_scale } else { h };
+            (0..=divisions)
+                .map(|i| {
+                    let value = label_scale * ((divisions - i) as f64 / divisions as f64);
+                    let label = format!("{value:.precision$}");
+                    (h * (i as f64 / divisions as f64), label)
+                })
+                .collect()
+        } else {
+            ticks
+                .iter()
+                .filter(|tick| is_within(tick.position, h))
+                .map(|tick| (h - tick.position, tick.label.clone()))
+                .collect()
+        }
+    };
+    let marks = data.scale_y.map(move |h| (h, marks(h)));
+
+    let axis = (!labels_only).then(|| {
+        let d = marks.map(|(h, marks)| {
             let mut s = format!("M0,0 L0,{h} ");
-            for i in 0..=divisions {
-                let y = h * (i as f64 / divisions as f64);
+            for (y, _) in marks {
                 s.push_str(&format!("M0,{y} L6,{y} "));
             }
             s
         });
-        dom! {
-            <path d={d} fill="none" stroke-width="1" {stroke} />
-        }
+        dom! { <path d={d} fill="none" stroke-width="1" {stroke} /> }
+    });
+    let labels = has_labels.then(|| {
+        marks.render_value(move |(_, marks)| {
+            let nodes = marks
+                .into_iter()
+                .filter(|(_, label)| !label.is_empty())
+                .map(|(y, label)| {
+                    // The baseline goes below the tick, so that the digits are centered on it
+                    let y = y + font_size * 4.0 / 11.0;
+                    dom! {
+                        <text x="-8" {y} font-size={font_size} text-anchor="end" fill={&fill}>
+                            {label}
+                        </text>
+                    }
+                });
+            dom! { <g>{..nodes}</g> }
+        })
+    });
+    dom! {
+        <g>
+            {..axis}
+            {..labels}
+        </g>
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ticks::{Ticks, nice_ticks};
     use vertigo::Computed;
     use vertigo::dev::inspect::{DomDebugFragment, log_start};
 
@@ -171,6 +209,29 @@ mod tests {
     }
 
     #[test]
+    fn labels_take_the_color_of_the_line_or_their_own() {
+        let params = YAxisParams {
+            stroke: "silver".to_string(),
+            values: true,
+            ..Default::default()
+        };
+        let html = render(params.clone());
+        assert!(html.contains("fill='silver'"), "{html}");
+        assert!(html.contains("font-size='11'"), "{html}");
+        assert!(html.contains("y='4'"), "{html}");
+
+        let html = render(YAxisParams {
+            label_color: "gray".to_string(),
+            font_size: 22.0,
+            ..params
+        });
+        assert!(html.contains("stroke='silver'"), "{html}");
+        assert!(html.contains("fill='gray'"), "{html}");
+        assert!(html.contains("font-size='22'"), "{html}");
+        assert!(html.contains("y='8'"), "{html}");
+    }
+
+    #[test]
     fn labels_only_drops_axis_line() {
         let html = render(YAxisParams {
             values: true,
@@ -179,5 +240,49 @@ mod tests {
         });
         assert!(!html.contains("<path"), "{html}");
         assert!(html.contains(">500</text>"), "{html}");
+    }
+
+    #[test]
+    fn ticks_have_places_and_labels_of_their_own() {
+        let tick = |position: f64, label: &str| Tick {
+            position,
+            label: label.to_string(),
+        };
+        let html = render(YAxisParams {
+            ticks: vec![tick(0.0, "0"), tick(250.0, "2,5"), tick(501.0, "above")],
+            ..Default::default()
+        });
+        assert_eq!(html.matches("<text").count(), 2, "{html}");
+        // Measured from the bottom, as the points are
+        assert!(html.contains("M0,500 L6,500 M0,250 L6,250 "), "{html}");
+        assert!(html.contains(">2,5</text>"), "{html}");
+        assert!(html.contains("y='254'"), "{html}");
+    }
+
+    #[test]
+    fn top_tick_is_not_lost_to_floating_point_error() {
+        let Ticks {
+            max,
+            step,
+            divisions,
+            ..
+        } = nice_ticks(0.6, 5);
+        let ticks: Vec<Tick> = (0..=divisions)
+            .map(|i| {
+                let value = i as f64 * step;
+                Tick {
+                    position: value / max * 500.0,
+                    label: format!("{value:.1}"),
+                }
+            })
+            .collect();
+        assert!(ticks[divisions].position > 500.0, "{ticks:?}");
+
+        let html = render(YAxisParams {
+            ticks,
+            ..Default::default()
+        });
+        assert_eq!(html.matches("<text").count(), divisions + 1, "{html}");
+        assert!(html.contains(">0.6</text>"), "{html}");
     }
 }

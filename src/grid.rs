@@ -1,4 +1,4 @@
-use crate::types::{GRID_DIVISIONS, GraphData};
+use crate::types::{GRID_DIVISIONS, GraphData, is_within};
 use vertigo::{component, computed_tuple, dom};
 
 /// Which grid lines to draw.
@@ -20,8 +20,13 @@ pub struct GridParams {
     pub stroke: String,
     /// How many steps the horizontal lines divide the height into, to keep them on the ticks of
     /// a [`YAxis`](crate::YAxis) with the same `divisions`. 0 counts as 1. Default:
-    /// [`GRID_DIVISIONS`], as are the vertical lines always, like the [`XAxis`](crate::XAxis) ticks.
+    /// [`GRID_DIVISIONS`].
     pub y_divisions: usize,
+    /// Where the vertical lines are, in the coordinates of [`GraphData::points`], to keep them on
+    /// the ticks of an [`XAxis`](crate::XAxis) with [`ticks`](crate::XAxisParams::ticks) of its
+    /// own. Those outside of the plot are left out. Default: empty, for [`GRID_DIVISIONS`] even
+    /// steps, like the [`XAxis`](crate::XAxis) ticks.
+    pub x_positions: Vec<f64>,
 }
 
 impl Default for GridParams {
@@ -30,11 +35,12 @@ impl Default for GridParams {
             kind: GridKind::default(),
             stroke: "#e0e0e0".to_string(),
             y_divisions: GRID_DIVISIONS,
+            x_positions: Vec::new(),
         }
     }
 }
 
-/// Renders background grid lines at evenly spaced tick positions.
+/// Renders background grid lines at the tick positions of the axes.
 ///
 /// See [`GridParams`] for the options.
 #[component]
@@ -43,6 +49,7 @@ pub fn Grid(data: GraphData, params: GridParams) {
         kind,
         stroke,
         y_divisions,
+        x_positions,
     } = params;
     let y_divisions = y_divisions.max(1);
     let d = computed_tuple!(w => &data.scale_x, h => &data.scale_y).map(move |(w, h)| {
@@ -54,9 +61,16 @@ pub fn Grid(data: GraphData, params: GridParams) {
             s.push_str(&format!("M0,{y} L{w},{y} "));
         }
         if matches!(kind, GridKind::Both) {
-            for i in 0..=GRID_DIVISIONS {
-                let x = w * (i as f64 / GRID_DIVISIONS as f64);
-                s.push_str(&format!("M{x},0 L{x},{h} "));
+            let mut line = |x: f64| s.push_str(&format!("M{x},0 L{x},{h} "));
+            if x_positions.is_empty() {
+                for i in 0..=GRID_DIVISIONS {
+                    line(w * (i as f64 / GRID_DIVISIONS as f64));
+                }
+            } else {
+                x_positions
+                    .iter()
+                    .filter(|&&x| is_within(x, w))
+                    .for_each(|&x| line(x));
             }
         }
         s
@@ -104,5 +118,24 @@ mod tests {
         });
         assert_eq!(html.matches('M').count(), 7 + GRID_DIVISIONS + 1, "{html}");
         assert!(html.contains("M100,0 L100,600"), "{html}");
+    }
+    #[test]
+    fn x_positions_set_the_vertical_lines() {
+        let params = GridParams {
+            y_divisions: 1,
+            x_positions: vec![-10.0, 30.0, 330.0, 530.0],
+            ..Default::default()
+        };
+        let html = render(params.clone());
+        assert!(
+            html.contains("d='M0,0 L500,0 M0,600 L500,600 M30,0 L30,600 M330,0 L330,600 '"),
+            "{html}"
+        );
+
+        let html = render(GridParams {
+            kind: GridKind::YOnly,
+            ..params
+        });
+        assert!(html.contains("d='M0,0 L500,0 M0,600 L500,600 '"), "{html}");
     }
 }

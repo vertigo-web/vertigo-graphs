@@ -13,3 +13,6 @@
   and `decimals` of `YAxisParams` and the `y_divisions` of `GridParams`
 * Gaps in a series: a point of `GraphData::points` whose `y` is `f64::NAN` breaks lines and areas instead of
   joining the points around it, and a point between two gaps is drawn as a dot
+* `XAxisParams::ticks` and `YAxisParams::ticks` - `Tick`s at places of their own with labels next to the axis, f. ex.
+  of time, and `GridParams::x_positions` for the vertical lines at them
+* `label_color` and `font_size` of `XAxisParams` and `YAxisParams`

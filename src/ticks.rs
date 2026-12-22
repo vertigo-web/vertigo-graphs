@@ -1,3 +1,12 @@
+/// One tick of an axis with a place of its own, f. ex. a round hour on an axis of time.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Tick {
+    /// Where it is, in the coordinates of [`GraphData::points`](crate::GraphData::points).
+    pub position: f64,
+    /// The text next to it. Empty for none.
+    pub label: String,
+}
+
 /// Round values for an axis's ticks, from [`nice_ticks`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Ticks {

@@ -36,7 +36,8 @@ impl Default for BarParams {
 ///
 /// Bar width is 80 % of the minimum spacing between distinct x positions
 /// (points may come in any order), or 80 % of the chart width when all points
-/// share one x position. Bars with `y ≤ 0` are skipped.
+/// share one x position. Bars with `y ≤ 0` are skipped, and so are the gaps
+/// ([`GraphData::points`]).
 ///
 /// See [`BarParams`] for the options. `params={}` gives the defaults; where vertigo
 /// supports default props (nightly, `#![feature(default_field_values)]` in the crate
@@ -71,7 +72,7 @@ fn build_bar_path(pts: &[(f64, f64)], w: f64, h: f64, kind: &BarKind) -> String 
     };
     let mut s = String::new();
     for &(x, y) in pts {
-        if y <= 0.0 {
+        if y <= 0.0 || !y.is_finite() {
             continue;
         }
         let xl = x - bar_width / 2.0;
@@ -137,10 +138,10 @@ mod tests {
     }
 
     #[test]
-    fn non_positive_values_are_skipped() {
-        let pts = [(0.0, 0.0), (10.0, -3.0), (20.0, 5.0)];
+    fn non_positive_values_and_gaps_are_skipped() {
+        let pts = [(0.0, 0.0), (10.0, -3.0), (20.0, 5.0), (30.0, f64::NAN)];
         assert_eq!(
-            build_bar_path(&pts, 30.0, 10.0, &BarKind::Straight),
+            build_bar_path(&pts, 40.0, 10.0, &BarKind::Straight),
             "M16,10 V5 H24 V10 Z "
         );
     }

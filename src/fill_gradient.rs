@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use crate::line::{LineKind, build_line_path};
+use crate::line::{LineKind, build_run_path, runs};
 use crate::types::GraphData;
 use vertigo::{component, computed_tuple, dom};
 
@@ -44,7 +44,8 @@ static NEXT_GRADIENT_ID: AtomicUsize = AtomicUsize::new(0);
 ///
 /// The top edge follows the same curve as [`Line`](crate::Line) when
 /// [`FillGradientParams::line_kind`] matches the line's kind, ensuring the fill aligns
-/// visually with the stroke.
+/// visually with the stroke, also where it breaks at a gap
+/// ([`GraphData::points`]).
 ///
 /// See [`FillGradientParams`] for the options. `params={}` gives the defaults; where vertigo
 /// supports default props (nightly, `#![feature(default_field_values)]` in the crate using
@@ -77,22 +78,48 @@ pub fn FillGradient(
 }
 
 fn build_fill_path(pts: &[(f64, f64)], h: f64, line_kind: &LineKind) -> String {
-    if pts.is_empty() {
+    let areas: Vec<String> = runs(pts)
+        .map(|run| match *run {
+            // As wide as the dot the line draws there
+            [(x, y)] => build_area_path(&[(x - 1.0, y), (x + 1.0, y)], h, line_kind),
+            _ => build_area_path(run, h, line_kind),
+        })
+        .collect();
+    areas.join(" ")
+}
+
+/// The path around the area under points with no gap between them.
+fn build_area_path(run: &[(f64, f64)], h: f64, line_kind: &LineKind) -> String {
+    let (Some(&(first_x, _)), Some(&(last_x, _))) = (run.first(), run.last()) else {
         return String::new();
-    }
-    let last_x = pts.last().unwrap().0;
-    let first_x = pts[0].0;
-    let line = build_line_path(pts, h, line_kind);
+    };
+    let line = build_run_path(run, h, line_kind);
     format!("{line} L{last_x},{h} L{first_x},{h} Z")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::line::build_line_path;
 
     #[test]
     fn empty_points_give_empty_path() {
         assert_eq!(build_fill_path(&[], 10.0, &LineKind::Straight), "");
+    }
+
+    #[test]
+    fn each_part_between_gaps_is_an_area() {
+        let pts = [
+            (0.0, 2.0),
+            (10.0, 4.0),
+            (20.0, f64::NAN),
+            (30.0, 5.0),
+            (40.0, f64::NAN),
+        ];
+        assert_eq!(
+            build_fill_path(&pts, 10.0, &LineKind::Straight),
+            "M0,8 L10,6 L10,10 L0,10 Z M29,5 L31,5 L31,10 L29,10 Z"
+        );
     }
 
     #[test]

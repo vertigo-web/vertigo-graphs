@@ -61,6 +61,7 @@ pub fn render() -> DomNode {
         padding_x: 50.0,
         padding_y: 10.0,
         background: "black".into(),
+        ..Default::default()
     };
     let grid = GridParams {
         kind: GridKind::YOnly,

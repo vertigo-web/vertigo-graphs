@@ -16,3 +16,5 @@
 * `XAxisParams::ticks` and `YAxisParams::ticks` - `Tick`s at places of their own with labels next to the axis, f. ex.
   of time, and `GridParams::x_positions` for the vertical lines at them
 * `label_color` and `font_size` of `XAxisParams` and `YAxisParams`
+* `time_ticks` - round local times for the ticks of a time axis, also where the clock is put forward or back, as
+  `LocalTime`s for the application to write in its own language

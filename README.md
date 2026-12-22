@@ -102,6 +102,12 @@ Building blocks take their options as a `params` struct (`ChartContainerParams`,
 For round Y axis labels, `nice_ticks(max, 5)` picks the axis's top value and steps. Scale the points by its
 `max` and pass its `divisions` to both `YAxisParams` and `GridParams` (`y_divisions`).
 
+For an X axis of time, `time_ticks` picks round local times. Pass them, with labels in the language of the
+application, to `XAxisParams` (`ticks`) and `GridParams` (`x_positions`). A point whose `y` is `f64::NAN` is a gap, for
+a time without data. `Band` draws the minimum and the maximum behind a line of averages, `ReferenceLine` a limit, and
+`Cursor` finds the point nearest to the pointer, for a readout of its values. All of them together are in
+[the storybook](storybook/src/tab_7_time_series.rs).
+
 ## Storybook App
 
 ### Prepare

@@ -10,6 +10,7 @@ mod tab_3_built;
 mod tab_4_rounded;
 mod tab_5_bar;
 mod tab_6_fill_gradient;
+mod tab_7_time_series;
 
 use route::Route;
 
@@ -47,6 +48,11 @@ fn app() -> DomNode {
             key: Route::FillGradient,
             name: "Fill Gradient".to_string(),
             render: Rc::new(|_: &Route| tab_6_fill_gradient::render()),
+        },
+        Tab {
+            key: Route::TimeSeries,
+            name: "Time Series".to_string(),
+            render: Rc::new(|_: &Route| tab_7_time_series::render()),
         },
     ];
 

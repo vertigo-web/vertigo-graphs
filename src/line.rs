@@ -31,6 +31,8 @@ impl Default for LineParams {
 
 /// Renders the data series as a stroked SVG path.
 ///
+/// The line breaks at a gap ([`GraphData::points`]), and a point between two gaps is a dot.
+///
 /// See [`LineParams`] for the options.
 #[component]
 pub fn Line(data: GraphData, params: LineParams) {
@@ -38,16 +40,40 @@ pub fn Line(data: GraphData, params: LineParams) {
     let d = computed_tuple!(pts => &data.points, h => &data.scale_y)
         .map(move |(pts, h)| build_line_path(&pts, h, &kind));
     dom! {
-        <path d={d} fill="none" stroke={color} stroke-width="2" />
+        <path
+            d={d}
+            fill="none"
+            stroke={color}
+            stroke-width="2"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+        />
     }
 }
 
+/// The parts of a series between its gaps, none of them empty.
+pub(crate) fn runs(pts: &[(f64, f64)]) -> impl Iterator<Item = &[(f64, f64)]> {
+    pts.split(|(x, y)| !x.is_finite() || !y.is_finite())
+        .filter(|run| !run.is_empty())
+}
+
 pub(crate) fn build_line_path(pts: &[(f64, f64)], h: f64, kind: &LineKind) -> String {
-    if pts.is_empty() {
+    let runs: Vec<String> = runs(pts).map(|run| build_run_path(run, h, kind)).collect();
+    runs.join(" ")
+}
+
+/// The path of points with no gap between them.
+pub(crate) fn build_run_path(run: &[(f64, f64)], h: f64, kind: &LineKind) -> String {
+    let svg: Vec<(f64, f64)> = run.iter().map(|&(x, y)| (x, h - y)).collect();
+    let Some(&(x, y)) = svg.first() else {
         return String::new();
+    };
+    let mut s = format!("M{x},{y}");
+    if svg.len() == 1 {
+        // A segment of no length, which the round caps make a dot
+        s.push_str(" h0");
+        return s;
     }
-    let svg: Vec<(f64, f64)> = pts.iter().map(|&(x, y)| (x, h - y)).collect();
-    let mut s = format!("M{},{}", svg[0].0, svg[0].1);
     match kind {
         LineKind::Straight => {
             for &(x, y) in &svg[1..] {
@@ -126,11 +152,54 @@ mod tests {
     }
 
     #[test]
-    fn rounded_single_point_is_just_a_move() {
+    fn single_point_is_a_dot() {
+        for kind in [LineKind::Straight, LineKind::Rounded] {
+            assert_eq!(build_line_path(&[(3.0, 2.0)], 10.0, &kind), "M3,8 h0");
+        }
+    }
+
+    #[test]
+    fn line_breaks_at_a_gap() {
+        let pts = [
+            (0.0, 1.0),
+            (1.0, 2.0),
+            (2.0, f64::NAN),
+            (3.0, 4.0),
+            (4.0, 5.0),
+        ];
         assert_eq!(
-            build_line_path(&[(3.0, 2.0)], 10.0, &LineKind::Rounded),
-            "M3,8"
+            build_line_path(&pts, 10.0, &LineKind::Straight),
+            "M0,9 L1,8 M3,6 L4,5"
         );
+        // The curve of a part doesn't know of the points behind the gap
+        let rounded = |pts: &[(f64, f64)]| build_line_path(pts, 10.0, &LineKind::Rounded);
+        assert_eq!(
+            rounded(&pts),
+            format!("{} {}", rounded(&pts[..2]), rounded(&pts[3..]))
+        );
+    }
+
+    #[test]
+    fn point_between_gaps_is_a_dot() {
+        let pts = [
+            (0.0, f64::NAN),
+            (1.0, 2.0),
+            (2.0, f64::NAN),
+            (3.0, f64::INFINITY),
+            (4.0, 5.0),
+            (5.0, 6.0),
+            (6.0, f64::NAN),
+        ];
+        assert_eq!(
+            build_line_path(&pts, 10.0, &LineKind::Straight),
+            "M1,8 h0 M4,5 L5,4"
+        );
+    }
+
+    #[test]
+    fn only_gaps_give_an_empty_path() {
+        let pts = [(0.0, f64::NAN), (1.0, f64::NAN)];
+        assert_eq!(build_line_path(&pts, 10.0, &LineKind::Rounded), "");
     }
 
     #[test]

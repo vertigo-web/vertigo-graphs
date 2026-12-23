@@ -7,14 +7,16 @@ use vertigo::{component, dom};
 #[component]
 pub fn Tooltip(data: GraphData) {
     let text = data.points.map(|pts| {
-        if pts.is_empty() {
+        let values: Vec<f64> = pts
+            .iter()
+            .map(|&(_, y)| y)
+            .filter(|y| y.is_finite())
+            .collect();
+        if values.is_empty() {
             return "No data".to_string();
         }
-        let max_y = pts
-            .iter()
-            .map(|(_, y)| *y)
-            .fold(f64::NEG_INFINITY, f64::max);
-        format!("n={} max_y={:.0}", pts.len(), max_y)
+        let max_y = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        format!("n={} max_y={:.0}", values.len(), max_y)
     });
     let y = data.scale_y.map(|h| h - 10.0);
     dom! {
